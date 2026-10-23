@@ -19,41 +19,34 @@ The purpose of this lab is to gain hands-on experience with Infrastructure as Co
 ## Lab Chart
 
 ```mermaid
-graph TD
-    subgraph Control_Plane ["CONTROL PLANE (Identity & Provisioning)"]
-        A["Local Admin / CI/CD"] -->|"Terraform Apply"| B["Azure Resource Manager (ARM)"]
-        A -->|"az login"| C["Microsoft Entra ID (Azure AD)"]
-        C -->|"RBAC Assignment (Storage Blob Data Contributor)"| D["Entra ID Principal / Service Principal"]
-        
-        subgraph DevSecOps ["DevSecOps Static Analysis"]
-            E["Checkov / IaC Scanner"] -->|"Scans Code against CIS Benchmarks"| A
-        end
+flowchart TD
+    %% 1. Pre-Deployment Static Analysis
+    subgraph Phase1 ["1. Static Analysis (CI/CD Gate)"]
+        A["Write Infrastructure Code\n(Terraform HCL)"] --> B["Scan Code for Misconfigurations\n(Checkov)"]
     end
 
-    subgraph Data_Plane ["DATA PLANE (Enforced Network & Access Limits)"]
-        F["Whitelisted Admin IP"] -->|"OAuth Token + HTTPS"| G["Storage Firewall (Default: Deny)"]
-        H["Unauthorized / Public IPs"] -->|"Blocked by Firewall Rules"| G
+    %% 2. Parallel Deployment & Hardening
+    subgraph Phase2 ["2. Infrastructure Provisioning"]
+        B -->|"Passes CIS Benchmark"| C["Deploy Azure Storage Account"]
         
-        G -->|"shared_access_key_enabled = false"| I["Secretless OAuth Enforcement"]
-        D -.->|"Authorized via Entra ID Token"| I
-        
-        I --> J["Private Blob Container: test-data"]
+        %% Parallel Execution Branches
+        C --> D["Enforce Network Perimeter\n(Default-Deny IP Firewall)"]
+        C --> E["Assign Least-Privilege Role\n(Entra ID RBAC)"]
     end
 
-    subgraph Telemetry ["MONITORING & SEC OPS"]
-        J -->|"Data-Plane Telemetry (PutBlob, GetBlob)"| K["Diagnostic Settings (/blobServices/default)"]
-        K -->|"Streams Audit Logs"| L["Log Analytics Workspace"]
-        M["SOC / Detection Engineer"] -->|"KQL Telemetry Audit (AuthenticationType == OAuth)"| L
+    %% 3. Secure Ingestion & Telemetry Audit
+    subgraph Phase3 ["3. Operational Verification"]
+        D --> F["Upload Test Data\n(Secretless OAuth Login)"]
+        E --> F
+        
+        F --> G["Stream Data-Plane Events\n(Log Analytics Workspace)"]
+        G --> H["Audit OAuth Authentication\n(KQL Query)"]
     end
 
     %% Styling
-    classDef control fill:#1f2937,stroke:#3b82f6,stroke-width:2px,color:#fff;
-    classDef data fill:#111827,stroke:#10b981,stroke-width:2px,color:#fff;
-    classDef monitoring fill:#1e1b4b,stroke:#8b5cf6,stroke-width:2px,color:#fff;
-    
-    class Control_Plane,DevSecOps control;
-    class Data_Plane data;
-    class Telemetry monitoring;
+    style Phase1 fill:#1f2937,stroke:#3b82f6,stroke-width:2px,color:#fff
+    style Phase2 fill:#111827,stroke:#10b981,stroke-width:2px,color:#fff
+    style Phase3 fill:#1e1b4b,stroke:#8b5cf6,stroke-width:2px,color:#fff
 
 ```
 
