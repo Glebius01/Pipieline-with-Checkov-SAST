@@ -2,58 +2,6 @@
 
 ## Lab Overview
 
-The purpose of this lab is to gain hands-on experience with Infrastructure as Code (IaC), DevSecOps Pipelines, Cloud Governance and Identity and Access Management (IaM) by declaratively provisioning hardened Azure cloud resources using Terraform.
-
-### 🧰 Tool Set:
-- VS Code
-- Git
-- GitHub Actions
-- Terraform (azurerm)
-- Azure CLI
-- Checkov (Bridgecrew)
-- Azure Verified Modules
-- CIS Microsoft Azure Foundations Benchmark v2.0.0
-- Documentation for each product
-- Gemini as a tutor
-
-## Lab Chart
-
-```mermaid
-flowchart TD
-    %% 1. Pre-Deployment Static Analysis
-    subgraph Phase1 ["1. Static Analysis (CI/CD Gate)"]
-        A["Write Infrastructure Code\n(Terraform HCL)"] --> B["Scan Code for Misconfigurations\n(Checkov)"]
-    end
-
-    %% 2. Parallel Deployment & Hardening
-    subgraph Phase2 ["2. Infrastructure Provisioning"]
-        B -->|"Passes CIS Benchmark"| C["Deploy Azure Storage Account"]
-        
-        %% Parallel Execution Branches
-        C --> D["Enforce Network Perimeter\n(Default-Deny IP Firewall)"]
-        C --> E["Assign Least-Privilege Role\n(Entra ID RBAC)"]
-    end
-
-    %% 3. Secure Ingestion & Telemetry Audit
-    subgraph Phase3 ["3. Operational Verification"]
-        D --> F["Upload Test Data\n(Secretless OAuth Login)"]
-        E --> F
-        
-        F --> G["Stream Data-Plane Events\n(Log Analytics Workspace)"]
-        G --> H["Audit OAuth Authentication\n(KQL Query)"]
-    end
-
-    %% Styling
-    style Phase1 fill:#1f2937,stroke:#3b82f6,stroke-width:2px,color:#fff
-    style Phase2 fill:#111827,stroke:#10b981,stroke-width:2px,color:#fff
-    style Phase3 fill:#1e1b4b,stroke:#8b5cf6,stroke-width:2px,color:#fff
-
-```
-
-# 🛡️ DevSecOps CI/CD Pipeline with Terraform & Checkov
-
-## Lab Overview
-
 The purpose of this lab is to gain hands-on experience with Infrastructure as Code (IaC), DevSecOps pipelines, cloud governance and Identity and Access Management (IAM) by declaratively provisioning hardened Azure cloud resources using Terraform. I built a small storage space in Microsoft Azure and added automatic security checks that scan the setup instructions for mistakes before anything goes live. I deliberately started with weak settings to prove the checks catch them, then fixed them to meet an industry-standard security checklist (CIS). Finally, I gave an application only the access it needs, with no passwords, and set up activity logs so I can see who accessed the data and how.
 
 ### 🧰 Tool Set
@@ -258,7 +206,7 @@ After repeating the attempt (commit, then push), I could observe in GitHub Actio
 
 Besides the two vulnerabilities I deliberately left in the code, Checkov raised 9 further findings relating to logging, data protection and insecure credential access. Each finding includes a URL with detailed remediation guidance for configuring a secure version of the resource.
 
-<!-- KEEP YOUR EXISTING SCREENSHOT HERE: "Pasted image 20260922184919". Suggested alt text: "Checkov scan results in GitHub Actions showing failed checks" -->
+<img width="1896" height="1026" alt="Pasted image 20260922184919" src="https://github.com/user-attachments/assets/0a10caa1-3266-47eb-b184-b7a70edaf60a" />
 
 ```text
 Check: CKV_AZURE_190: "Ensure that Storage blobs restrict public access"
@@ -371,7 +319,8 @@ resource "azurerm_storage_account" "lab" {
 }
 ```
 
-<!-- KEEP YOUR TWO EXISTING SCREENSHOTS HERE (both named "image"). Suggested alt text: "Checkov scan passing after hardening the storage account" and "Azure Policy CIS initiative assigned at subscription level" (adjust to match what they show) -->
+<img width="1890" height="1017" alt="image" src="https://github.com/user-attachments/assets/adeeaefa-e1b3-44d5-bf67-8782646b4ed0" />
+<img width="1912" height="795" alt="image" src="https://github.com/user-attachments/assets/7c650e1d-ac55-4bbe-9fa4-13370d655467" />
 
 ## Part 6. Creating a Storage Container, Implementing Zero Trust Identities and Logging
 
