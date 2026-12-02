@@ -1,3 +1,8 @@
 .terraform/
 *.tfstate
 *.tfstate.backup
+*.tfvars
+*.tfplan
+crash.log
+
+# Files that potentially contain secrets and must not be uploaded. Prevention is the best defence.
