@@ -489,6 +489,6 @@ network_rules {
 ```
 
 <!-- KEEP YOUR TWO EXISTING SCREENSHOTS HERE: "monitoring works" and "Screenshot 2026-09-25 162954". Suggested alt text: "KQL query results in Log Analytics showing OAuth-authenticated storage requests" (adjust to match what they show) -->
-```
+
 <img width="1536" height="951" alt="monitoring works" src="https://github.com/user-attachments/assets/916ebd38-81cf-4ada-ae9d-4ef625912b60" />
 <img width="1911" height="977" alt="Screenshot 2026-09-25 162954" src="https://github.com/user-attachments/assets/63800ef8-22b9-46e8-a0c6-64a472c35f58" />
