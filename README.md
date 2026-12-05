@@ -55,7 +55,6 @@ flowchart TD
 Installing VS Code and the necessary extensions, creating the "Dev-sec-ops-lab" folder, initialising the tools, authenticating, and verifying that everything works.
 
 ```powershell
-# Install the Terraform extension in VS Code through the GUI, then verify that Terraform works from the terminal in the project folder.
 
 # 'init' prepares the working directory (in an empty folder it simply confirms that Terraform is ready).
 terraform init
@@ -66,19 +65,17 @@ terraform -help
 
 ```powershell
 # Install the Azure CLI through PowerShell: download the installer, run it silently and wait for it to finish, then delete the installer file.
+
 Invoke-WebRequest -Uri https://aka.ms/installazurecliwindows -OutFile .\AzureCLI.msi; Start-Process msiexec.exe -Wait -ArgumentList '/I AzureCLI.msi /quiet'; rm .\AzureCLI.msi
-
-# Sign in to Azure (opens a browser window).
 az login
-
-# Set the active subscription so that all following commands target the right one.
 az account set --subscription "subscription-id"
 
-# Create a Service Principal: an application identity in Microsoft Entra ID (formerly Azure Active Directory) that holds the credentials Terraform needs to act on my behalf.
-# The Contributor role lets it create and manage resources within the whole subscription.
+# Create a Service Principal: an application identity in Microsoft Entra ID (formerly Azure Active Directory) that holds the credentials Terraform needs to act on my behalf. The Contributor role lets it create and manage resources within the whole subscription.
+
 az ad sp create-for-rbac --role="Contributor" --scopes="/subscriptions/<SUBSCRIPTION_ID>"
 
 # Set environment variables. HashiCorp recommends supplying these values as environment variables instead of saving them in the Terraform configuration, so that no credentials end up in code.
+
 $Env:ARM_CLIENT_ID       = "<APPID_VALUE>"
 $Env:ARM_CLIENT_SECRET   = "<PASSWORD_VALUE>"
 $Env:ARM_SUBSCRIPTION_ID = "<SUBSCRIPTION_ID>"
@@ -89,10 +86,11 @@ $Env:ARM_TENANT_ID       = "<TENANT_VALUE>"
 
 Creating the `main.tf` file and making the initial Git commit. `main.tf` is the primary configuration file in Terraform: it defines the core infrastructure resources, data sources and module calls.
 
-I took the Terraform configuration from the tutorial as a base, modified the location, name and provider version, and introduced two deliberate security vulnerabilities:
+I took the Terraform configuration from the tutorial as a base, modified the location, name, provider version, and introduced two deliberate security vulnerabilities.
 
 ```hcl
 # Configure the Azure provider: tell Terraform which plugin to download and which versions are acceptable.
+
 terraform {
   required_providers {
     azurerm = {
@@ -131,7 +129,6 @@ resource "azurerm_storage_account" "lab" {
 ```
 
 ```bash
-# Make the initial commit using Git:
 
 # Turn the current folder into a Git repository.
 git init
@@ -162,9 +159,11 @@ This workflow uses `actions/checkout@v4` to pull the repository code and runs th
 # The name shown in the GitHub Actions tab.
 name: Checkov Security Scan
 
-# Trigger: run the workflow on every push to the master or main branch.
+# Trigger: run the workflow on every push/pull to or from the main branch.
 on:
   push:
+    branches: [ "master", "main" ]
+  pull_request:
     branches: [ "master", "main" ]
 
 jobs:
@@ -198,11 +197,10 @@ Remove-Item -Recurse -Force .terraform -ErrorAction SilentlyContinue
 git reset --hard
 
 # 3. Create a .gitignore file so that Git never tracks .terraform or Terraform state files again.
-# In PowerShell, `n means "new line", so this writes three separate lines into the file.
 Set-Content .gitignore ".terraform/`n*.tfstate`n*.tfstate.backup"
 ```
 
-After repeating the attempt (commit, then push), I could observe in GitHub Actions that Checkov fails the workflow run. This confirms that I built a "shift-left" pipeline that intercepts misconfigured IaC code at its inception.
+After repeating the attempt (commit, then push), I could observe in GitHub Actions that Checkov fails the workflow run. This confirms that I built a "shift-left" pipeline that checks IaC code at its inception.
 
 Besides the two vulnerabilities I deliberately left in the code, Checkov raised 9 further findings relating to logging, data protection and insecure credential access. Each finding includes a URL with detailed remediation guidance for configuring a secure version of the resource.
 
@@ -218,7 +216,11 @@ FAILED for resource: azurerm_storage_account.lab
 File: /main.tf:21-35
 ```
 
-Each finding shows the check ID, a description of the rule, the resource that failed and the file and line range where the problem is. The two failures above match the vulnerabilities I introduced on purpose.
+Each finding shows the check ID, a description of the rule, the resource that failed and the file and line range where the problem is. The two failures above match the vulnerabilities I introduced on purpose. To intercept the the malicious code from deployment, I also had to create a new GitHub ruleset that requires the code to pass all the checks to be deployed.
+
+![alt text](image.png)
+
+![alt text](image-1.png)
 
 ## Part 5. Making the Storage Account CIS-Compliant
 
