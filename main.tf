@@ -27,7 +27,7 @@ resource "azurerm_storage_account" "lab" {
 #checkov:skip=CKV2_AZURE_1: "Managed by Azure platform-managed keys for standalone lab scope."
 #checkov:skip=CKV2_AZURE_33: "Private endpoints omitted for standalone lab environment without VNet."
 #checkov:skip=CKV_AZURE_33: "Queue logging handled via subscription-level Azure Monitor diagnostic settings."
-#checkov:skip=CKV_AZURE_59: "Disabling public access to the storage account is not feasible for this lab environment, as it requires public access for testing purposes."
+
 
   name                     = "secure1lab2storage"
   resource_group_name      = azurerm_resource_group.lab.name
@@ -36,7 +36,7 @@ resource "azurerm_storage_account" "lab" {
   account_replication_type = "GRS"
 
   public_network_access_enabled   = true
-  min_tls_version                 = "TLS1_2"
+  min_tls_version                 = "TLS1_0"
   allow_nested_items_to_be_public = false
   https_traffic_only_enabled      = true
   shared_access_key_enabled       = false
