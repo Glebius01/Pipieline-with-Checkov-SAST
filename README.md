@@ -81,6 +81,7 @@ $Env:ARM_CLIENT_SECRET   = "<PASSWORD_VALUE>"
 $Env:ARM_SUBSCRIPTION_ID = "<SUBSCRIPTION_ID>"
 $Env:ARM_TENANT_ID       = "<TENANT_VALUE>"
 ```
+UPD: In fact, I spotted a mistake here. I gave a robot account (service principal) unnecessarily high privileges (Contributor) with subscription-wide scope, even though I was running Terraform personally from my own machine. This command generates a long-lived password that stays valid in Azure until it expires or is revoked, so if it had leaked, it could have given an attacker control over almost everything in the subscription. The correct way of doing things here would be to authenticate as myself through `az login`, which Terraform picks up automatically, so no password is stored anywhere. I have deleted the service principal. If the pipeline ever needed to deploy to Azure, I would use OIDC (federated) authentication instead of a stored secret.
 
 ## Part 2. Writing Insecure Infrastructure Code & Initial Commit
 
@@ -216,15 +217,11 @@ FAILED for resource: azurerm_storage_account.lab
 File: /main.tf:21-35
 ```
 
-Each finding shows the check ID, a description of the rule, the resource that failed and the file and line range where the problem is. The two failures above match the vulnerabilities I introduced on purpose. To intercept the the malicious code from deployment, I also had to create a new GitHub ruleset that requires the code to pass all the checks to be deployed.
-
-![alt text](image.png)
-
-![alt text](image-1.png)
+Each finding shows the check ID, a description of the rule, the resource that failed and the file and line range where the problem is. The two failures above match the vulnerabilities I introduced on purpose. To intercept the the malicious code from deployment, I also had to create a new GitHub ruleset that requires status checks to pass and pull request reviews.
 
 ## Part 5. Making the Storage Account CIS-Compliant
 
-Now the task is to actually pass all those checks! Initially, I changed the Checkov framework to `CIS-AZURE`, but it returned an error. This change was not necessary: Checkov parses `.tf` files and automatically evaluates the code against its entire built-in policy library, which includes CIS, NIST, PCI-DSS and HIPAA. While researching this, I also added a step that outputs SARIF reports and uploads them with the CodeQL action, which gives developers inline pull request remediation advice and gives security teams centralised visibility of code-level vulnerabilities. (The workflow in Part 3 shows the initial version, before this step was added.)
+Now the task is to actually pass all those checks! Initially, I changed the Checkov framework to `CIS-AZURE`, but it returned an error. This change was not necessary: Checkov parses `.tf` files and automatically evaluates the code against its entire built-in policy library, which includes CIS, NIST, PCI-DSS and HIPAA. While researching this, I also added a step that outputs SARIF reports and uploads them with the CodeQL action, which gives developers inline pull request remediation advice and gives security teams centralised visibility of code-level vulnerabilities.
 
 Next, I assigned the CIS Azure Foundations Benchmark initiative at the Azure subscription level using policy-as-code. I initially didn't realise that this provides compliance and governance at the cloud level rather than locally. Through it, I achieved defence in depth: even if an out-of-band change occurs outside CI/CD, the cloud management plane audits non-compliant configurations (and blocks them where a policy's effect is set to Deny).
 
@@ -236,7 +233,7 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 3.0"
+      version = "~> 5.6.0"
     }
   }
   required_version = ">= 1.1.0"
@@ -261,7 +258,6 @@ resource "azurerm_resource_group" "lab" {
 # A data block looks up existing things. Here it fetches the current subscription and the CIS benchmark policy set definition.
 
 data "azurerm_subscription" "current" {}
-
 data "azurerm_policy_set_definition" "cis" {
   display_name = "CIS Microsoft Azure Foundations Benchmark v2.0.0"
 }
@@ -284,10 +280,12 @@ resource "azurerm_subscription_policy_assignment" "cis" {
 # ---------------------------------------------------------
 
 resource "azurerm_storage_account" "lab" {
+  
   # Documented exceptions: each skip carries a reason.
   #checkov:skip=CKV2_AZURE_1: "Managed by Azure platform-managed keys for standalone lab scope."
   #checkov:skip=CKV2_AZURE_33: "Private endpoints omitted for standalone lab environment without VNet."
   #checkov:skip=CKV_AZURE_33: "Queue logging handled via subscription-level Azure Monitor diagnostic settings."
+  #checkov:skip=CKV_AZURE_59: "Disabling public access to the storage account is not feasible for this lab environment, as it requires public access for testing purposes."
 
   name                     = "securelabstorage9988"
   resource_group_name      = azurerm_resource_group.lab.name
@@ -295,7 +293,7 @@ resource "azurerm_storage_account" "lab" {
   account_tier             = "Standard"
   account_replication_type = "GRS" # Geo-redundant: data is also copied to a secondary region.
 
-  public_network_access_enabled   = false  # Blocks access from the public internet.
+  public_network_access_enabled   = true  # I need that to acess the storage lab from my personal device.
   min_tls_version                 = "TLS1_2" # Rejects outdated TLS versions.
   allow_nested_items_to_be_public = false  # Containers and blobs can never be made publicly readable.
   https_traffic_only_enabled      = true   # Only encrypted HTTPS connections are accepted.
@@ -342,6 +340,7 @@ Identity is the new perimeter. I therefore decided to expand the lab by creating
 #--------------
 
 # Create the User-Assigned Managed Identity: an identity that Azure manages for an application, so there is no password or key to store.
+
 resource "azurerm_user_assigned_identity" "app_identity" {
   name                = "lab-app-identity"
   resource_group_name = azurerm_resource_group.lab.name
@@ -349,7 +348,7 @@ resource "azurerm_user_assigned_identity" "app_identity" {
 }
 
 # This block assigns the "Storage Blob Data Reader" role to the identity created above. It allows the identity to read data from Azure Storage blobs, which is what an application needs to access storage resources securely.
-#
+
 # The resource block creates the permission bridge:
 # - Scope restricts the identity's permissions to this specific storage account only, limiting the "blast radius" in case of a security breach.
 # - Role definition specifies the exact permissions granted, in this case read-only access to blob data.
@@ -438,8 +437,5 @@ network_rules {
   ip_rules       = [var.my_ip]
 }
 ```
-
-<!-- KEEP YOUR TWO EXISTING SCREENSHOTS HERE: "monitoring works" and "Screenshot 2026-09-25 162954". Suggested alt text: "KQL query results in Log Analytics showing OAuth-authenticated storage requests" (adjust to match what they show) -->
-
 <img width="1536" height="951" alt="monitoring works" src="https://github.com/user-attachments/assets/916ebd38-81cf-4ada-ae9d-4ef625912b60" />
 <img width="1911" height="977" alt="Screenshot 2026-09-25 162954" src="https://github.com/user-attachments/assets/63800ef8-22b9-46e8-a0c6-64a472c35f58" />
